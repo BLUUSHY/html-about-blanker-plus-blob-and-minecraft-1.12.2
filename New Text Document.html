@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Open HTML into about:blank</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body{font-family:system-ui,Segoe UI,Roboto,sans-serif;padding:18px;max-width:800px}
+    .box{border:2px dashed #ccc;padding:18px;border-radius:8px;text-align:center}
+    button{margin:8px 6px;padding:8px 12px}
+    pre{background:#f7f7f7;padding:8px;overflow:auto}
+  </style>
+</head>
+<body>
+  <h2>Open local HTML into <code>about:blank</code></h2>
+
+  <div class="box" id="drop">
+    <p>Drop an .html file here or choose one.</p>
+    <input id="file" type="file" accept=".html,text/html" />
+    <div style="margin-top:10px">
+      <button id="openWrite">Open by writing into about:blank</button>
+      <button id="openBlob">Open as Blob URL (recommended)</button>
+    </div>
+    <p style="font-size:0.9em;color:#666">Blob mode generally behaves better for scripts and relative URLs. 'Write' mode directly writes into the new window document.</p>
+  </div>
+
+  <h3>Quick notes</h3>
+  <ul>
+    <li>For relative resources to work reliably use a local web server (see instructions below).</li>
+    <li>Some browsers restrict certain local-file features when opened via <code>file://</code>. Use a simple server if you face issues.</li>
+  </ul>
+
+  <h3>Local server quick start</h3>
+  <pre>
+# Python 3 (in folder with your files)
+python -m http.server 8000
+# then open http://localhost:8000/open-in-blank.html
+  </pre>
+
+<script>
+const fileInput = document.getElementById('file');
+const drop = document.getElementById('drop');
+let lastFile = null;
+
+fileInput.addEventListener('change', e => {
+  lastFile = e.target.files[0] || null;
+});
+
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.style.borderColor='#888'; });
+drop.addEventListener('dragleave', e => { drop.style.borderColor='#ccc'; });
+drop.addEventListener('drop', e => {
+  e.preventDefault();
+  drop.style.borderColor='#ccc';
+  const f = e.dataTransfer.files[0];
+  if (f) {
+    lastFile = f;
+    fileInput.files = e.dataTransfer.files;
+  }
+});
+
+document.getElementById('openWrite').addEventListener('click', async () => {
+  if (!lastFile) return alert('Choose a file first.');
+  const text = await lastFile.text();
+  // open about:blank and write into it
+  const w = window.open('about:blank', '_blank');
+  if (!w) return alert('Popup blocked. Allow popups for this page.');
+  // write full file content directly
+  w.document.open();
+  w.document.write(text);
+  w.document.close();
+});
+
+document.getElementById('openBlob').addEventListener('click', async () => {
+  if (!lastFile) return alert('Choose a file first.');
+  const text = await lastFile.text();
+  // create blob URL and open it
+  const blob = new Blob([text], {type: 'text/html'});
+  const url = URL.createObjectURL(blob);
+  const w = window.open(url, '_blank');
+  if (!w) {
+    URL.revokeObjectURL(url);
+    return alert('Popup blocked. Allow popups for this page.');
+  }
+  // revoke after a delay to keep the page alive in most browsers
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+});
+
+// convenience: open last file immediately if user double-clicks its name in file picker
+fileInput.addEventListener('dblclick', () => {
+  if (fileInput.files[0]) lastFile = fileInput.files[0];
+});
+</script>
+</body>
+</html>
